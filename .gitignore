@@ -10,6 +10,7 @@ comfyui/output/
 
 # app3
 */tmp
+app3/data/
 
 # Terraform
 *.tfvars

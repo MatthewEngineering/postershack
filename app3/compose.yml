@@ -1,0 +1,39 @@
+# postershack.matthewengineering.com: the Postershack image generator, on neo under rootless
+# Podman. Public on purpose (no sign-in):
+#   VPS Traefik → WireGuard → 10.8.0.3:8100 → this container.
+# The port is on the tunnel address only, so every visitor comes through Traefik, whose
+# X-Forwarded-For the per-visitor limit relies on.
+#
+# It has its own network, not neo's shared one, so it can't reach the containers there by name.
+# HF_TOKEN is in `.env` next to this file, on neo only; .github/workflows/deploy-neo.yml writes it.
+name: postershack
+
+services:
+  postershack:
+    build: .
+    image: localhost/postershack:local
+    container_name: postershack
+    restart: always
+    environment:
+      HF_TOKEN: ${HF_TOKEN}
+      MAX_IMAGES_PER_VISITOR_HOUR: "5"
+      MAX_IMAGES_PER_DAY: "100"
+    volumes: ["postershack_data:/data"]
+    ports: ["10.8.0.3:8100:7860"]
+    read_only: true
+    tmpfs: ["/tmp:size=512m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7860/', timeout=8)"]
+      interval: 30s
+      timeout: 10s
+      start_period: 120s
+      retries: 3
+
+volumes:
+  postershack_data: { name: postershack_data }
+
+networks:
+  default: { name: postershack }

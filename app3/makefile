@@ -11,15 +11,14 @@ TAG    ?= latest
 build:
 	docker build -t $(IMAGE):$(TAG) .
 
-# Run locally — mounts a model cache so re-runs don't re-download weights
+# Run locally; images are kept in the postershack_data volume
 run:
-	docker run -d \
-		-p 8080:8080 \
+	docker run -d --name $(IMAGE) \
+		-p 7860:7860 \
 		--env-file .env \
-		-v $(HOME)/.config/gcloud/application_default_credentials.json:/tmp/adc.json:ro \
-		-e GOOGLE_APPLICATION_CREDENTIALS=/tmp/adc.json \
-		$(IMAGE)
-	@echo "Running at http://localhost:8080"
+		-v postershack_data:/data \
+		$(IMAGE):$(TAG)
+	@echo "Running at http://localhost:7860"
 
 # Stop and remove the container
 stop:

@@ -4,12 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository overview
 
-Postershack is a collection of AI image-generation apps. There are two independent apps, each with its own Docker setup and (in app2) Terraform for Azure deployment.
+Postershack is a collection of AI image-generation apps. There are three independent apps, each with its own Docker setup. `app3/` is the live one, at https://postershack.matthewengineering.com.
 
 | App | Stack | Entry point |
 |-----|-------|-------------|
 | `app1_comfyui/` | ComfyUI backend + Streamlit frontend | `start.sh` / `docker compose up` |
 | `app2/` | HuggingFace Diffusers + Gradio UI | `python diffuser.py` / `make run` |
+| `app3/` | Hugging Face Inference API + Gradio UI | `python app.py` / `make run` |
 
 ---
 
@@ -62,3 +63,15 @@ make apply
 **Key dependency constraint:** `huggingface_hub` must be pinned to `==0.23.4`. Newer versions removed `cached_download`, which `diffusers==0.27.2` still imports.
 
 **Azure deployment:** The Dockerfile sets `GRADIO_SERVER_NAME=0.0.0.0` (required for container networking). Use the **Fast — Azure / CPU-safe** model option for CPU-only Azure Container Apps; the other models need a GPU.
+
+---
+
+## app3 (Hugging Face Inference + Gradio), live on neo
+
+Public site, no sign-in. `app.py` is the UI, `gallery.py` the gallery tab, `storage.py` keeps images in `DATA_DIR` (deleted after 90 days), and `limits.py` caps generation per visitor and per day, because every image is billed to one Hugging Face account. Upload and delete are off unless `ALLOW_UPLOAD` / `ALLOW_DELETE` is `true`; keep them off on the public site.
+
+**Run locally:** `cd app3 && cp .env.example .env`, fill in `HF_TOKEN`, then `pip install -r requirements.txt && python app.py`.
+
+**Deploy:** a push to `main` that touches `app3/` runs `.github/workflows/deploy-neo.yml`, which builds and starts `app3/compose.yml` on neo under rootless Podman. The rules for neo are in the neo-config repo's CLAUDE.md; the hostname's route is in vps-config (`traefik/dynamic/routes.yml`).
+
+`app3/terraform` and `terraform.yml` are the old Google Cloud Run setup, kept only until those resources are destroyed.

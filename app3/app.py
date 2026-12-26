@@ -5,7 +5,9 @@ import gradio as gr
 from huggingface_hub import InferenceClient, whoami
 import os
 
-from gallery import save_image, load_gallery_with_meta, build_tab
+import limits
+import storage
+from gallery import load_gallery_with_meta, build_tab
 
 client = InferenceClient(
     # provider="nscale",
@@ -19,16 +21,28 @@ except Exception:
     HF_STATUS = '<span style="color:red">&#10007; HuggingFace connection failed</span>'
 
 
-def generate_image(prompt: str):
+MAX_PROMPT = 1000
+
+
+def generate_image(prompt: str, request: gr.Request):
     if not prompt.strip():
         return None
-    image = client.text_to_image(prompt, model="black-forest-labs/FLUX.1-schnell")
-    save_image(image, prompt)
+    if len(prompt) > MAX_PROMPT:
+        raise gr.Error(f"Please keep the prompt under {MAX_PROMPT} characters.")
+    if refused := limits.take(limits.visitor_ip(request)):
+        raise gr.Error(refused)
+    try:
+        image = client.text_to_image(prompt, model="black-forest-labs/FLUX.1-schnell")
+    except Exception as e:
+        print(f"generation failed: {e}", flush=True)
+        raise gr.Error("Hugging Face couldn't generate the image. Please try again later.")
+    storage.save(image, prompt)
     return image
 
 
 # with gr.Blocks(title="Postershack — Image Generator", theme=gr.themes.Soft(), css="footer { display: none !important; }") as demo:
-with gr.Blocks(title="Postershack — Image Generator") as demo:
+# delete_cache: every hour, drop Gradio's temporary copies older than a day.
+with gr.Blocks(title="Postershack — Image Generator", delete_cache=(3600, 86400)) as demo:
 
     gr.Markdown("# Postershack Image Generator")
 
@@ -105,4 +119,5 @@ with gr.Blocks(title="Postershack — Image Generator") as demo:
     demo.load(fn=load_gallery_with_meta, outputs=[gallery, gallery_meta])
 
 if __name__ == "__main__":
-    demo.launch()
+    # The gallery serves its images straight from this folder; nothing else in DATA_DIR is served.
+    demo.launch(allowed_paths=[str(storage.IMAGES_DIR)])

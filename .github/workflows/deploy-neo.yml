@@ -1,0 +1,60 @@
+name: Deploy to neo
+
+# Runs app3 (app3/compose.yml, postershack.matthewengineering.com) on neo under rootless
+# Podman: checks out the pushed commit in /srv/git_repos/postershack, writes app3/.env from the
+# HF_TOKEN secret, then builds the image there and restarts the container. The images people
+# generated are in the postershack_data volume, which a deploy never touches.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app3/**"
+      - "!app3/terraform/**"
+      - ".github/workflows/deploy-neo.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: neo-postershack
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Deploy postershack on neo
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        with:
+          host: ${{ vars.NEO_HOST }}
+          username: ${{ vars.NEO_USER }}
+          key: ${{ secrets.NEO_SSH_KEY }}
+          proxy_host: ${{ vars.LIGHTSAIL_HOST }}
+          proxy_username: ${{ vars.LIGHTSAIL_USER }}
+          proxy_key: ${{ secrets.NEO_SSH_KEY }}
+          envs: GH_TOKEN,HF_TOKEN,GITHUB_SHA,GITHUB_REPOSITORY
+          command_timeout: 20m
+          script: |
+            set -euo pipefail
+            repo=/srv/git_repos/${GITHUB_REPOSITORY#*/}
+            [ -d "$repo/.git" ] || git init -q "$repo"
+            # The token is used for this one fetch and never saved in the checkout.
+            git -C "$repo" fetch -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$GITHUB_SHA"
+            git -C "$repo" checkout -q --force --detach FETCH_HEAD
+            echo "→ deploying postershack @ ${GITHUB_SHA:0:7}"
+            cd "$repo/app3"
+            [ -n "$HF_TOKEN" ] || { echo "the HF_TOKEN secret is empty"; exit 1; }
+            (umask 077; echo "HF_TOKEN=$HF_TOKEN" > .env)
+            export PODMAN_COMPOSE_WARNING_LOGS=false
+            podman compose build
+            # podman-compose keeps a container whose image was just rebuilt, so recreate it.
+            podman compose up -d --force-recreate
+            # Fail the deploy if it doesn't turn healthy within 5 minutes.
+            timeout 300 podman wait --condition=healthy postershack
+            podman compose ps
