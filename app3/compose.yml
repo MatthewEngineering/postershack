@@ -5,7 +5,8 @@
 # X-Forwarded-For the per-visitor limit relies on.
 #
 # It has its own network, not neo's shared one, so it can't reach the containers there by name.
-# HF_TOKEN is in `.env` next to this file, on neo only; .github/workflows/deploy-neo.yml writes it.
+# HF_TOKEN is in `.env` next to this file, on neo only.
+# Deployed by deploy-postershack.yml in the neo-config repo.
 name: postershack
 
 services:

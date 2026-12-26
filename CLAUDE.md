@@ -72,6 +72,6 @@ Public site, no sign-in. `app.py` is the UI, `gallery.py` the gallery tab, `stor
 
 **Run locally:** `cd app3 && cp .env.example .env`, fill in `HF_TOKEN`, then `pip install -r requirements.txt && python app.py`.
 
-**Deploy:** a push to `main` that touches `app3/` runs `.github/workflows/deploy-neo.yml`, which builds and starts `app3/compose.yml` on neo under rootless Podman. The rules for neo are in the neo-config repo's CLAUDE.md; the hostname's route is in vps-config (`traefik/dynamic/routes.yml`).
+**Deploy:** pushing here deploys nothing. Run `gh workflow run deploy-postershack.yml -R MatthewEngineering/neo-config`, which builds and starts `app3/compose.yml` from `main` on neo under rootless Podman. That workflow and the rules for neo (CLAUDE.md) are in the neo-config repo; the hostname's route is in vps-config (`traefik/dynamic/routes.yml`).
 
 `app3/terraform` and `terraform.yml` are the old Google Cloud Run setup, kept only until those resources are destroyed.
